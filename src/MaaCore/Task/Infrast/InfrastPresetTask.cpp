@@ -471,6 +471,11 @@ bool asst::InfrastPresetTask::_run()
 {
     LogTraceFunction;
 
+    // AbstractTask::run resets m_cur_retry for each new invocation. Keep successful
+    // clicks across _run retries, never across independently scheduled shifts.
+    if (m_cur_retry == 0) {
+        m_clicked_rooms.clear();
+    }
     auto rooms = normalized_rooms();
     if (rooms.empty() && !m_rooms.empty()) {
         return false;
@@ -479,6 +484,8 @@ bool asst::InfrastPresetTask::_run()
         Log.warn("facility preset rooms is empty, skip preset page");
         return true;
     }
+
+    std::erase_if(rooms, [this](const RoomInfo& room) { return m_clicked_rooms.contains(room.id); });
 
     if (!ProcessTask(*this, { "InfrastEnterPresetPage" }).run()) {
         return false;
@@ -602,8 +609,12 @@ bool asst::InfrastPresetTask::click_preset_buttons(std::vector<RoomInfo> rooms)
             }
 
             Log.info("click facility preset switch:", iter->id, button->to_string());
-            ctrler()->click(
-                Point(button->x + button->width / 2 + SwitchButtonClickOffsetX, button->y + button->height / 2));
+            if (!ctrler()->click(
+                    Point(button->x + button->width / 2 + SwitchButtonClickOffsetX, button->y + button->height / 2))) {
+                Log.error("facility preset switch click failed:", iter->id);
+                return false;
+            }
+            m_clicked_rooms.insert(iter->id);
             sleep(800);
             clicked = true;
             iter = rooms.erase(iter);
@@ -614,7 +625,9 @@ bool asst::InfrastPresetTask::click_preset_buttons(std::vector<RoomInfo> rooms)
         }
 
         if (!clicked || blocked_by_bottom) {
-            swipe_down();
+            // A partially visible target needs a short scroll; a full swipe can
+            // skip it entirely (e.g. Office immediately before Recycle).
+            swipe_down(blocked_by_bottom);
         }
     }
 
@@ -781,8 +794,9 @@ std::optional<Rect>
     return std::nullopt;
 }
 
-void asst::InfrastPresetTask::swipe_down() const
+void asst::InfrastPresetTask::swipe_down(bool short_scroll) const
 {
-    ctrler()->swipe(Point(700, 560), Point(700, 360), 300);
-    sleep(600);
+    ctrler()->swipe(Point(700, 560), Point(700, short_scroll ? 470 : 360), 300);
+    // Wait for inertial scrolling to settle before OCR and clicking.
+    sleep(1100);
 }

@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "Common/AsstTypes.h"
@@ -38,9 +39,10 @@ private:
         analyze_visible_rooms(const cv::Mat& image, const std::vector<RoomInfo>& rooms) const;
     std::optional<Rect> find_enabled_switch_button(const cv::Mat& image, const Rect& room_text_rect) const;
     void exit_preset_page() const;
-    void swipe_down() const;
+    void swipe_down(bool short_scroll = false) const;
 
     std::vector<std::string> m_rooms;
+    std::unordered_set<std::string> m_clicked_rooms;
     bool m_rest = true;
 };
 } // namespace asst
