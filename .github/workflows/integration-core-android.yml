@@ -3,7 +3,7 @@ name: Custom Core Android Integration CI
 on:
   push:
     branches:
-      - integration/official-20261102
+      - integration/official-20261205
   workflow_dispatch:
 
 permissions:
@@ -30,8 +30,15 @@ jobs:
               assert key in tasks, key
           for filename in ('InfrastPresetSwitchButton.png', 'InfrastPresetSwitchButtonBlue.png'):
               assert (Path('resource/template/InfrastPic/Notification') / filename).is_file(), filename
-          print('Task resource and custom templates: OK')
+          ds = json.loads(Path('resource/tasks/Stages/DS.json').read_text())
+          for key in ('DS-6', 'DS-7', 'DS-8'):
+              assert key in ds, key
+          print('Task resource, DS navigation and custom templates: OK')
           PY
+      - name: Smoke-test custom Core helpers
+        run: |
+          clang++ -std=c++20 -Wall -Wextra -Werror -I src/MaaCore tests/custom/CustomSchedulingLogicSmoke.cpp -o "$RUNNER_TEMP/maa-custom-smoke"
+          "$RUNNER_TEMP/maa-custom-smoke"
       - name: Bootstrap MaaDeps
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -45,7 +52,7 @@ jobs:
         run: |
           cmake -B build --preset android-publish-arm64 \
             -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DMAA_HASH_VERSION=v6.21.1-custom.${{ github.sha }}
+            -DMAA_HASH_VERSION=v6.23.4-alpha.0.custom.${{ github.sha }}
       - name: Compile and install custom Core
         run: |
           cmake --build build --parallel 4
